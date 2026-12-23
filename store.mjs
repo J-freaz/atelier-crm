@@ -1,4 +1,4 @@
-import {loadDraft,saveDraft,draftPayload} from './message-drafts.mjs?v=20261112-1';
+import {loadDraft,saveDraft,draftPayload} from './message-drafts.mjs?v=20261223-1';
 import {config} from './config.mjs?v=20261117-2';
 import {getAuthClient} from './auth.mjs?v=20261117-2';
 export class RemoteStore {

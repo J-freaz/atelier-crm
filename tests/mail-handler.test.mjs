@@ -20,3 +20,28 @@ test('archive and restore require CRM authentication but never access Gmail toke
   assert.equal((await h(req({action,id}))).status,200);assert.equal(calls.length,2);
  }
 });
+test('charter preview and simulated delivery use the same PDF, fail closed if changed',async()=>{
+ let bytes=new TextEncoder().encode('%PDF-1.7 demo'),prepared,raw;
+ const fetcher=async(url,o)=>{
+  if(url.endsWith('/auth/v1/user'))return Response.json({id:'actor'});
+  if(url.includes('/rpc/')){
+   const {operation,payload}=JSON.parse(o.body);
+   if(operation==='token')return Response.json({cipher});
+   if(operation==='prepare')prepared={...payload,id,status:'prepared'};
+   return Response.json(operation==='sent'?{id,status:'sent'}:prepared);
+  }
+  if(url.includes('oauth2.googleapis.com'))return Response.json({access_token:'access'});
+  if(url.endsWith('/messages/send')){raw=JSON.parse(o.body).raw;return Response.json({id:'a',threadId:'b'});}
+  throw Error('unexpected network request');
+ };
+ const h=createMailHandler({env,fetcher,readCharter:()=>bytes});
+ const input={action:'prepare',contact_id:id,recipient:'test@example.com',subject:'Offre',body:'Bonjour',attachment:'charte-2027'};
+ assert.equal((await h(req(input))).status,200);assert.equal(prepared.attachment,input.attachment);
+ const original=bytes;bytes=new TextEncoder().encode('%PDF-2.0 changed');
+ const send={action:'send',id,confirm:true};
+ assert.equal((await h(req(send))).status,400);assert.equal(raw,undefined);
+ bytes=original;assert.equal((await h(req(send))).status,200);
+ const mime=Buffer.from(raw,'base64url').toString();
+ assert.match(mime,/filename="Nanaye-Charte-Agences-2027.pdf"/);assert.ok(mime.includes(Buffer.from(bytes).toString('base64')));
+ assert.doesNotMatch(mime,/plaquette-EVJF/);
+});

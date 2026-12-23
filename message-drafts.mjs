@@ -2,6 +2,10 @@ export function draftPayload(input){
  const out={};
  if(input.attach_evjf!=null&&typeof input.attach_evjf!=='boolean')throw Error('Choix de pièce jointe invalide.');
  out.attach_evjf=input.attach_evjf??false;
+ if(input.attach_charter_2027!=null){
+  if(typeof input.attach_charter_2027!=='boolean'||(input.attach_charter_2027&&out.attach_evjf))throw Error('Choisissez un seul PDF.');
+  out.attach_charter_2027=input.attach_charter_2027;
+ }
  for(const k of ['brand_id','contact_id','subject','body','signature','recipient'])out[k]=String(input[k]??'');
  if(!out.subject.trim()||out.subject.length>300)throw Error('Objet obligatoire, limité à 300 caractères.');
  if(!out.body.trim()||out.body.length>20000)throw Error('Message obligatoire, limité à 20 000 caractères.');

@@ -9,10 +9,13 @@ test('PDF selection survives editor close/reopen, unchecked removal and failed s
  const store={mail:async(operation,input)=>{assert.equal(operation,'prepare');previewInput=input;return {...input,id:'preview',status:'prepared',actor_name:'Jefferson'};},saveDraft:async input=>{if(fail)throw Error('offline');saved={...saved,...draftPayload(input),version:saved.version+1};return saved;}};
  const open=()=>{const dialog=window.document.createElement('dialog');window.document.body.append(dialog);dialog.open=true;openProspectDraft({dialog,record:{id:'c',brand_id:'b',name:'Test',email:'test@example.com'},brand:{name:'Nanayé'},members:[{brand_id:'b',user_id:'u',display_name:'Jefferson'}],user:{id:'u'},store,demo:false,canEdit:true,back:()=>{},savedDraft:structuredClone(saved),draftsEnabled:true,mailEnabled:true});return dialog;};
  let dialog=open();const q=id=>dialog.querySelector('#'+id);
- q('mail-attach').checked=true;q('mail-attach').onchange();await q('draft-save').onclick();q('draft-close').onclick();dialog=open();assert.equal(q('mail-attach').checked,true);
- q('mail-preview-content').innerHTML='<button>Ancienne confirmation</button>';q('mail-attach').checked=false;q('mail-attach').onchange();assert.equal(q('mail-preview-content').children.length,0);await q('draft-save').onclick();q('draft-close').onclick();dialog=open();assert.equal(q('mail-attach').checked,false);
- q('mail-attach').checked=true;await q('mail-preview').onclick();assert.equal(saved.attach_evjf,true);assert.equal(previewInput.attachment,'evjf-v2');q('draft-close').onclick();dialog=open();assert.equal(q('mail-attach').checked,true);
- q('mail-attach').checked=false;await q('draft-save').onclick();
- fail=true;q('mail-attach').checked=true;await q('mail-preview').onclick();assert.match(q('draft-error').textContent,/offline/);assert.equal(saved.attach_evjf,false);assert.equal(q('mail-preview-content').children.length,0);
+ q('mail-attach').value='evjf-v2';q('mail-attach').onchange();await q('draft-save').onclick();q('draft-close').onclick();dialog=open();assert.equal(q('mail-attach').value,'evjf-v2');
+ q('mail-preview-content').innerHTML='<button>Ancienne confirmation</button>';q('mail-attach').value='';q('mail-attach').onchange();assert.equal(q('mail-preview-content').children.length,0);await q('draft-save').onclick();q('draft-close').onclick();dialog=open();assert.equal(q('mail-attach').value,'');
+ q('mail-attach').value='evjf-v2';await q('mail-preview').onclick();assert.equal(saved.attach_evjf,true);assert.equal(previewInput.attachment,'evjf-v2');q('draft-close').onclick();dialog=open();assert.equal(q('mail-attach').value,'evjf-v2');
+ q('mail-attach').value='';await q('draft-save').onclick();
+ q('mail-attach').value='charte-2027';q('mail-attach').onchange();await q('draft-save').onclick();q('draft-close').onclick();dialog=open();
+ assert.equal(q('mail-attach').value,'charte-2027');await q('mail-preview').onclick();assert.equal(previewInput.attachment,'charte-2027');assert.match(q('mail-preview-content').textContent,/Charte commerciale agences 2027/);
+ q('mail-attach').value='';q('mail-attach').onchange();await q('draft-save').onclick();assert.equal(saved.attach_charter_2027,false);
+ fail=true;q('mail-attach').value='evjf-v2';await q('mail-preview').onclick();assert.match(q('draft-error').textContent,/offline/);assert.equal(saved.attach_evjf,false);assert.equal(q('mail-preview-content').children.length,0);
  await window.happyDOM.close();
 });

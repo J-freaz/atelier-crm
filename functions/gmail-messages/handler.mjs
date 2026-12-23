@@ -1,8 +1,8 @@
 import {validateConfig,encryptionKey,decrypt,hash} from '../gmail-connect/security.mjs';
-import {validateMessage,mimeMessage,receivedMessages,brochure,mailbox} from './mime.mjs';
+import {validateMessage,mimeMessage,receivedMessages,charter,brochure,mailbox} from './mime.mjs';
 const origin='https://j-freaz.github.io';
 const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'authorization,apikey,content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Vary':'Origin','Cache-Control':'no-store'};
-export function createMailHandler({env,fetcher=fetch}){
+export function createMailHandler({env,fetcher=fetch,readCharter}){
  const respond=(x,status=200)=>Response.json(x,{status,headers});
  return async req=>{
   if(req.headers.get('origin')!==origin)return respond({error:'Origine refusée.'},403);
@@ -29,7 +29,14 @@ export function createMailHandler({env,fetcher=fetch}){
     return respond(await rpc(input.action,{id:input.id}));
    }
    const saved=await rpc('token');if(!saved?.cipher)throw Error('Raccordez d’abord la boîte commerciale.');
-   async function pdf(){
+   async function pdf(id){
+    if(id===charter.id){
+     if(!readCharter)throw Error('Pièce jointe indisponible.');
+     const data=await readCharter();
+     if(!data||data.length>5242880||new TextDecoder().decode(data.subarray(0,5))!=='%PDF-')throw Error('Pièce jointe invalide.');
+     return data;
+    }
+    if(id!==brochure.id)throw Error('Pièce jointe non autorisée.');
     const r=await fetcher(brochure.url,{redirect:'error',signal:AbortSignal.timeout(15000)});
     if(!r.ok||Number(r.headers.get('content-length'))>5242880)throw Error('Plaquette indisponible.');
     const reader=r.body.getReader(),chunks=[];let size=0;
@@ -44,7 +51,7 @@ export function createMailHandler({env,fetcher=fetch}){
     if(test&&!['jeff91540@gmail.com','nanayebylyne@gmail.com'].includes(recipient))throw Error('Adresse destinataire de test refusée.');
     const message=validateMessage(test?{recipient,subject:'Test CRM Nanayé — envoi et pièce jointe',body:'Bonjour,\n\nCeci est un message de test du CRM Nanayé, envoyé depuis notre boîte commerciale. La plaquette EVJF est jointe pour vérifier son ouverture.\n\nAucun prospect n’est destinataire de ce test.\n\nJefferson Caudron\nNanayé',attachment:brochure.id}:input);
     if(!test&&!/^[0-9a-f-]{36}$/.test(input.contact_id||''))throw Error('Contact invalide.');
-    const attachment_hash=message.attachment?await digest(await pdf()):null;
+    const attachment_hash=message.attachment?await digest(await pdf(message.attachment)):null;
     const content_hash=await hash(JSON.stringify({...message,contact_id:test?null:input.contact_id,test,attachment_hash}));
     return respond(await rpc('prepare',{...message,contact_id:test?null:input.contact_id,test,attachment_hash,content_hash}));
    }
@@ -59,8 +66,8 @@ export function createMailHandler({env,fetcher=fetch}){
     if(input.confirm!==true||!/^[0-9a-f-]{36}$/.test(input.id||''))throw Error('Confirmation explicite requise.');
     const message=await rpc('get',{id:input.id});
     if(message.status!=='prepared')return respond({status:message.status,id:message.id});
-    const attachment=message.attachment?await pdf():null;
-    if(attachment&&await digest(attachment)!==message.attachment_hash)throw Error('La plaquette a changé. Préparez une nouvelle prévisualisation.');
+    const attachment=message.attachment?await pdf(message.attachment):null;
+    if(attachment&&await digest(attachment)!==message.attachment_hash)throw Error('Pièce jointe modifiée. Préparez une nouvelle prévisualisation.');
     const mime=mimeMessage(message,attachment);
     const locked=await rpc('claim',{id:message.id});if(!locked)return respond({status:'unknown',error:'Envoi déjà pris en charge. Consultez l’historique.'},409);
     claimed=message.id;

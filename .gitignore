@@ -3,3 +3,7 @@
 *private*
 exports/
 node_modules/
+
+# Private partner documents must never be published by Pages
+functions/gmail-messages/*.pdf
+**/Nanaye-Charte-Agences-2027.pdf
